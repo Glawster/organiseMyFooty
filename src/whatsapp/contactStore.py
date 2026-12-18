@@ -37,6 +37,16 @@ class ContactStore:
                    updated_at TEXT NOT NULL
                )"""
         )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS group_members (
+                   group_name TEXT NOT NULL,
+                   member_index INTEGER NOT NULL,
+                   display_name TEXT NOT NULL,
+                   phone_number TEXT NOT NULL,
+                   captured_at TEXT NOT NULL,
+                   PRIMARY KEY(group_name, member_index)
+               )"""
+        )
         connection.commit()
         return self
 
@@ -88,3 +98,40 @@ class ContactStore:
         if digits.startswith("44"):
             return "0" + digits[2:]
         return digits
+
+    def membersReplace(self, groupName: str, members: list[tuple[str, str]]) -> None:
+        """Atomically replace one complete group snapshot, retaining other groups."""
+        if not groupName.strip() or not members:
+            raise ValueError("A non-empty group and member list are required")
+        capturedAt = utcNow()
+        with self.connection:
+            self.connection.execute(
+                "DELETE FROM group_members WHERE group_name = ?", (groupName,)
+            )
+            self.connection.executemany(
+                "INSERT INTO group_members VALUES (?, ?, ?, ?, ?)",
+                [
+                    (
+                        groupName,
+                        index,
+                        name,
+                        self.normalisePhoneNumber(phone),
+                        capturedAt,
+                    )
+                    for index, (name, phone) in enumerate(members)
+                ],
+            )
+        # Keep the historical phone lookup for attendance reports. Membership is
+        # read only from group_members, so departed members cannot linger there.
+        for name, phone in members:
+            if phone:
+                self.upsert(name, phone)
+
+    def membersRead(self, groupName: str) -> list[tuple[str, str]]:
+        """Read the latest complete snapshot, including unresolved phone numbers."""
+        rows = self.connection.execute(
+            "SELECT display_name, phone_number FROM group_members "
+            "WHERE group_name = ? ORDER BY member_index",
+            (groupName,),
+        ).fetchall()
+        return [(str(row[0]), str(row[1])) for row in rows]

@@ -1,4 +1,4 @@
-name: organise-my-footy
+name: omf
 
 channels:
   - conda-forge
