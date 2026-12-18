@@ -13,6 +13,8 @@ This file is the documentation entry point. Living guides:
 - [Testing process](documentation/testingProcess.md)
 - [Release process](documentation/howToRelease.md)
 - [Persistent attendance store](documentation/persistentAttendanceStore/README.md)
+- [Combined membership comparison](documentation/memberComparison/README.md)
+- [Current group members](documentation/currentGroupMembers/README.md)
 - [Cancelled sessions](documentation/cancelledSessions.md)
 - [Project records](project/README.md)
 - [Requirements index](project/requirements/README.md)
@@ -26,11 +28,15 @@ Conda is the preferred environment manager:
 
 ```bash
 conda env create -f environment.yml
-conda activate organise-my-footy
+conda activate omf
 playwright install chromium
 ```
 
-This project expects `organiseMyFooty.logUtils` to be available in the same
+For a repository-local environment, use
+`conda env create -f environment.yml --prefix .conda/envs/omf`, then `conda activate "$PWD/.conda/envs/omf"`.
+The repository's `.envrc` selects this local `omf` environment.
+
+This project expects `organiseMyProjects.logUtils` to be available in the same
 Python environment for centralized logging.
 
 A live collection run needs Playwright's Chromium browser. Unit and integration
@@ -89,6 +95,8 @@ Use `--help` at the entry point for the current options.
 | `--confirm` | Write the attendance store and reports; omit to run in dry-run mode |
 | `--override` | Continue past captured polls to the start of the month two calendar months ago |
 | `--scan-since YYYY-MM-DD` | Inclusive history cutoff; requires `--override` |
+| `--compare-members WEBSITE_DB` | Compare combined selected group snapshots with a local website member register |
+| `--get-contacts` | Refresh current members and available phone numbers from selected groups without scanning polls |
 | `--view` | Inspect stored attendance for the selected month without browser scanning |
 | `--config` | Print the resolved runtime configuration and exit |
 | `--debug` | Enable debug logging |

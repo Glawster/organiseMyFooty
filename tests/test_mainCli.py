@@ -46,11 +46,11 @@ def testGroupSelectionUsesExplicitGroupsOrAllSavedGroups():
 def testParserAcceptsConfigViewAndGetContactsFlags():
     parser = buildParser({})
     args = parser.parse_args(
-        ["--config", "--view", "--get-contacts", "HWFC", "-g", "First Group"]
+        ["--config", "--view", "--get-contacts", "-g", "First Group"]
     )
     assert args.showConfig is True
     assert args.viewAttendance is True
-    assert args.getContacts == "HWFC"
+    assert args.getContacts is True
 
 
 def testParserAcceptsNoScrapeFlag():
@@ -62,21 +62,21 @@ def testParserAcceptsNoScrapeFlag():
 
 def testGetContactsDoesNotRequireGroupArgument():
     parser = buildParser({})
-    args = parser.parse_args(["--get-contacts", "HWFC"])
-    assert args.getContacts == "HWFC"
+    args = parser.parse_args(["--get-contacts"])
+    assert args.getContacts is True
     assert args.groupNames is None
 
 
-def testGetContactsRequiresCompanyArgument():
+def testGetContactsRejectsRemovedCompanyArgument():
     parser = buildParser({})
     with pytest.raises(SystemExit):
-        parser.parse_args(["--get-contacts"])
+        parser.parse_args(["--get-contacts", "HWFC"])
 
 
 def testGetContactsAcceptsConfirmAndDebugFlags():
     parser = buildParser({})
-    args = parser.parse_args(["--get-contacts", "HWFC", "-y", "-d"])
-    assert args.getContacts == "HWFC"
+    args = parser.parse_args(["--get-contacts", "-y", "-d"])
+    assert args.getContacts is True
     assert args.confirm is True
     assert args.debug is True
 
@@ -101,7 +101,7 @@ def testBuildConfigUsesMultipleGroupsForRuntimeAndOutput():
 
 def testBuildConfigSupportsContactOnlyModeWithoutGroups():
     parser = buildParser({})
-    args = parser.parse_args(["--get-contacts", "HWFC", "--month", "2026-03"])
+    args = parser.parse_args(["--get-contacts", "--month", "2026-03"])
     args.groupNames = []
     config = buildConfig(args, dryRun=False, logLevel=logging.INFO)
     assert config.runtime.groupNames == ()

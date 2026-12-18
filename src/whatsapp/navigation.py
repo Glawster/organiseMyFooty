@@ -146,9 +146,12 @@ class WhatsAppNavigation:
             for selector in self.selectors.iterSearchSelectors():
                 try:
                     searchBox = page.locator(selector).first
-                    searchBox.click(timeout=self.config.timeoutMs)
-                    self.clearSearchBox(page, searchBox)
-                    searchBox.type(groupName, delay=40)
+                    # Missing candidates must not each consume the full timeout.
+                    # WhatsApp exposes different input markup across versions.
+                    if not searchBox.is_visible() or not searchBox.is_editable():
+                        continue
+                    searchBox.click(timeout=2000)
+                    searchBox.fill(groupName, timeout=2000)
                     self.logger.debug(
                         "entered group search using selector %s: %s",
                         selector,

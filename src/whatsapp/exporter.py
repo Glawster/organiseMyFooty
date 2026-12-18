@@ -8,7 +8,7 @@ import json
 
 from attendanceConfig import RuntimeConfig, writeCsv
 from organiseMyProjects.logUtils import getLogger  # type: ignore[import]
-from whatsapp.contactDirectory import WhatsAppContactDirectory
+from whatsapp.groupMembers import groupMembersRefresh
 from whatsapp.contactStore import ContactStore
 from whatsapp.models import PollRecord, SessionStatus
 from whatsapp.selectors import DEFAULT_SELECTORS, WhatsAppSelectors
@@ -120,16 +120,8 @@ class AttendanceExporter:
         self.logger.done("attendance export")
 
     def getContacts(self) -> int:
-        """Refresh the private WhatsApp contact database without scanning polls."""
-        contactStore = ContactStore(self.contactStorePath).open()
-        try:
-            return WhatsAppContactDirectory(
-                config=self.config,
-                selectors=self.selectors,
-                store=contactStore,
-            ).refresh()
-        finally:
-            contactStore.close()
+        """Refresh current group membership without scanning polls."""
+        return groupMembersRefresh(self.config)
 
     def loadContactPhones(self) -> dict[str, str]:
         """Read previously captured contact phones without opening WhatsApp contacts."""

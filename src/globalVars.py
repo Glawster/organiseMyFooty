@@ -6,7 +6,7 @@ Centralized configuration and constants for the Organise My ... application.
 
 # Application Info
 APPLICATION = "Organise My ..."
-VERSION = "1.0"
+VERSION = "1.1a1"
 
 # File Paths
 CREDENTIALS_FILE = ".icloud_credentials.json"

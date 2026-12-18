@@ -24,7 +24,7 @@ setApplication(APPLICATION_NAME)
 logger = getLogger(includeConsole=False)
 
 from whatsappAttendance import AttendanceExporter  # noqa: E402
-from whatsapp.contactRefresh import refreshContacts  # noqa: E402
+from whatsapp.groupMembers import groupMembersRefresh  # noqa: E402
 
 
 @dataclass
@@ -196,10 +196,15 @@ def buildParser(state: dict) -> argparse.ArgumentParser:
         help="inspect stored attendance for the selected month instead of scanning",
     )
     parser.add_argument(
+        "--compare-members",
+        metavar="WEBSITE_DB",
+        help="compare selected stored group member lists with a website SQLite register",
+    )
+    parser.add_argument(
         "--get-contacts",
         dest="getContacts",
-        metavar="COMPANY",
-        help="search WhatsApp contacts by company name, refresh matching phone entries, and exit",
+        action="store_true",
+        help="refresh current members and phone numbers from selected groups, without scanning polls",
     )
     parser.add_argument(
         "--config",
@@ -302,15 +307,16 @@ def run(config: Config, noScrape: bool = False) -> None:
     exporter.run()
 
 
-def getContacts(config: Config, companySearch: str) -> None:
+def getContacts(config: Config) -> None:
     appLogger = getLogger(level=config.runtime.logLevel)
     appLogger.value("dryRun", config.runtime.dryRun)
     appLogger.value("logLevel", config.runtime.logLevel)
     appLogger.value("debug", config.runtime.logLevel == logging.DEBUG)
-    appLogger.value("contact company search", companySearch)
     appLogger.doing("refreshing WhatsApp contacts")
-    count = refreshContacts(config.runtime, companySearch)
-    appLogger.value("contact phone database entries", count)
+    if config.runtime.dryRun:
+        appLogger.info("dry run: use --confirm to collect and save current members")
+    count = groupMembersRefresh(config.runtime)
+    appLogger.value("current group members captured", count)
     appLogger.done("contact refresh")
 
 
@@ -339,15 +345,21 @@ def main() -> None:
         resolveScanCutoff(args.override, parseScanSince(args.scan_since))
     except ValueError as exc:
         parser.error(str(exc))
-    groupIndependentMode = args.showConfig or args.viewAttendance or args.getContacts
+    groupIndependentMode = args.showConfig or args.viewAttendance
     if not args.groupNames and not groupIndependentMode:
         parser.error("--group is required.")
+    if args.compare_members and (
+        args.getContacts or args.viewAttendance or args.showConfig or args.noScrape
+    ):
+        parser.error(
+            "--compare-members must be used separately from collection and attendance modes"
+        )
     dryRun = not args.confirm
     logLevel = logging.DEBUG if args.debug else logging.INFO
     appLogger = getLogger(includeConsole=True, dryRun=dryRun, level=logLevel)
     appLogger.doing("starting application")
     config = buildConfig(args, dryRun, logLevel)
-    if not args.getContacts:
+    if not args.getContacts and not args.compare_members:
         saveState(
             groupNames=args.groupNames,
             month=normaliseMonthInput(args.month),
@@ -362,8 +374,28 @@ def main() -> None:
     if args.viewAttendance:
         viewAttendance(config)
         return
+    if args.compare_members:
+        from whatsapp.memberComparison import comparisonRun
+
+        try:
+            summary = comparisonRun(
+                config.runtime.outputDir / "contacts.sqlite3",
+                Path(args.compare_members),
+                args.groupNames,
+                config.runtime.outputDir,
+                args.confirm,
+            )
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(summary, indent=2))
+        appLogger.info(
+            "comparison complete"
+            if args.confirm
+            else "comparison preview; use --confirm to write CSV reports"
+        )
+        return
     if args.getContacts:
-        getContacts(config, args.getContacts)
+        getContacts(config)
         appLogger.done("application complete")
         return
     run(config, noScrape=args.noScrape)

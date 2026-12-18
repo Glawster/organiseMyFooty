@@ -1446,7 +1446,9 @@ class FakeSearchControl:
         if self.clicked <= self.failClicks:
             raise TimeoutError("not clickable yet")
 
-    def fill(self, value):
+    is_editable = is_visible
+
+    def fill(self, value, timeout=None):
         self.filled.append(value)
 
     def type(self, value, delay=None):
@@ -1565,7 +1567,7 @@ def testOpenGroupRetriesSearchAfterReopeningSearch():
     navigation.openGroup(page, "Second Group")
 
     assert page.keyboard.pressed == ["Escape", "Escape"]
-    assert searchBox.typed == ["Second Group"]
+    assert searchBox.filled == ["Second Group"]
     assert page.textMatch.clicked is True
 
 
@@ -1609,8 +1611,8 @@ def testOpenGroupUsesChatListSearchNotInChatSearch():
 
     navigation.openGroup(page, "HWFC Information")
 
-    assert chatListSearch.typed == ["HWFC Information"]
-    assert inChatSearch.typed == []
+    assert chatListSearch.filled == ["HWFC Information"]
+    assert inChatSearch.filled == []
 
 
 def testOpenGroupReplacesExistingChatListSearchQuery():
@@ -1620,8 +1622,8 @@ def testOpenGroupReplacesExistingChatListSearchQuery():
 
     navigation.openGroup(page, "HWFC Information")
 
-    assert activeSearch.filled == [""]
-    assert activeSearch.typed == ["HWFC Information"]
+    assert activeSearch.filled == ["HWFC Information"]
+    assert activeSearch.typed == []
 
 
 def testOpenGroupReportsMissingExactGroupName():
